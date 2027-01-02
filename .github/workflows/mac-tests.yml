@@ -1,0 +1,48 @@
+# Runs the macOS process identity tests of iris-os on a real Mac. Not the merge gate, which is `bin/gate`. Red means the crate
+# did not compile, a test failed, or fewer tests ran than EXPECTED_TESTS. Hosted macOS minutes are billed on a private repository.
+name: mac tests
+
+on:
+  push:
+    branches: ['mac-*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-15
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    env:
+      # the number of tests in iris-os/src/macos: a test that is filtered out or ignored turns the job red
+      EXPECTED_TESTS: 29
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: The machine
+        run: |
+          sw_vers
+          uname -m
+          id
+
+      - name: Toolchain
+        run: |
+          channel=$(sed -n 's/^channel = "\(.*\)"/\1/p' rust/rust-toolchain.toml)
+          rustup toolchain install "$channel" --profile minimal
+          echo "RUSTUP_TOOLCHAIN=$channel" >> "$GITHUB_ENV"
+
+      # --test-threads=1: the tests start processes, and one test's child must not inherit another's pipe
+      - name: Test
+        working-directory: rust
+        run: |
+          cargo test --locked -p iris-os --lib -- --test-threads=1 2>&1 | tee "$RUNNER_TEMP/test.log"
+          if ! grep -E "^test result: ok\. $EXPECTED_TESTS passed; 0 failed; 0 ignored; 0 measured; 0 filtered out" "$RUNNER_TEMP/test.log"; then
+            echo "expected exactly $EXPECTED_TESTS tests to run and pass" >&2
+            exit 1
+          fi

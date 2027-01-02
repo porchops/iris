@@ -1,0 +1,322 @@
+commit ca78919c3c96bf02219af1d8a5e698b34d37194a
+ProductName:		macOS
+ProductVersion:		15.8.3
+BuildVersion:		24H241
+Darwin iad20-gt1025-e33bacbb-2e7e-4125-bf0c-645f8fbd2d36-BA2F52C4B5F8.local 24.6.0 Darwin Kernel Version 24.6.0: Sun Oct 11 23:44:11 PDT 2026; root:xnu-11417.140.69.713.47~2/RELEASE_ARM64_VMAPPLE arm64
+uid=501(runner) gid=20(staff) groups=20(staff),12(everyone),61(localaccounts),79(_appserverusr),80(admin),81(_appserveradm),264(_webdeveloper),701(com.apple.sharepoint.group.1),33(_appstore),98(_lpadmin),100(_lpoperator),204(_developer),250(_analyticsusers),395(com.apple.access_ftp),398(com.apple.access_screensharing),399(com.apple.access_ssh),400(com.apple.access_remote_ae)
+arm64
+
+running 14 tests
+test tests::a_reference_that_fails_voids_the_answer ... ok
+test tests::a_control_that_passes_voids_the_answer ... ok
+test tests::a_later_answer_does_not_undo_could_not_run ... ok
+test tests::a_tool_that_timed_out_or_broke_says_nothing ... ok
+test tests::an_answer_with_no_control_does_not_count ... ok
+test tests::an_observation_is_neither_yes_nor_no_and_needs_its_references ... ok
+test tests::could_not_run_is_distinct_from_no_and_red ... ok
+test tests::an_item_nobody_answered_or_reported_is_red ... ok
+test tests::procargs2_gives_the_arguments_and_not_the_environment ... ok
+test tests::procargs2_refuses_a_short_buffer ... ok
+test tests::ps_that_could_not_answer_is_not_a_process_that_is_gone ... ok
+test tests::the_sandbox_answer_counts_renderers_and_the_gpu_process_only ... ok
+test tests::the_signal_is_not_answered_until_the_stale_token_was_tried ... ok
+test tests::yes_and_no_with_a_failing_control_are_answers_and_green ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+rustc 1.100.0 (0ef1bc386 2026-11-09)
+pinned version 151.0.7922.34, mac-arm64
+url https://storage.googleapis.com/chrome-for-testing-public/151.0.7922.34/mac-arm64/chrome-headless-shell-mac-arm64.zip
+size 99275008, pinned 99275008
+sha256 cb46a336dbe3d6f1339c5039c3083e4e5dd8e4379710790e34f8f4a865e2452d, pinned cb46a336dbe3d6f1339c5039c3083e4e5dd8e4379710790e34f8f4a865e2452d
+md5 CsLoalE/1S91T/W48QAi1A==, served in x-goog-hash: CsLoalE/1S91T/W48QAi1A==
+no independent checksum exists: Chrome for Testing publishes none
+extracted chrome-headless-shell-mac-arm64/chrome-headless-shell
+probe of <temp>/browser/tree/chrome-headless-shell-mac-arm64/chrome-headless-shell (pinned 151.0.7922.34)
+running: processes
+running: presence
+running: download
+running: pipe
+running: sandbox
+
+== pipe-roundtrip
+  evidence: reply over fd 4: {"id":1,"result":{"protocolVersion":"1.3","product":"HeadlessChrome/151.0.7922.34","revision":"@782af9cb30a53f54487e5d2e44738645a8ec457c","userAgent":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/151.0.7922.34 Safari/537.36","jsVersion":"15.1.206.8"}}
+  reference (must succeed): the browser runs at all (--version) -> succeeded, held: exit 0: Google Chrome for Testing 151.0.7922.34
+  reference (must succeed): a shell copying fd 3 to fd 4 echoes a message back -> succeeded, held: Ok("{\"id\":7,}")
+  control (must fail): Chrome holding fds 3 and 4 but started without --remote-debugging-pipe answers Browser.getVersion -> failed, held: Err("no reply to message 1 within 15s")
+  reference (must succeed): that Chrome was still running, holding both ends, when the wait ended -> succeeded, held: exit: None
+RESULT pipe-roundtrip: yes
+
+== exit-on-pipe-close
+  evidence: closed both ends; Chrome exited by itself after 152.526042ms: ExitStatus(unix_wait_status(0))
+  evidence: it had 3 child processes before the close; still running 3 s after: [] (only processes it was the parent of were looked for)
+  reference (must succeed): the browser runs at all (--version) -> succeeded, held: exit 0: Google Chrome for Testing 151.0.7922.34
+  control (must fail): Chrome exits within 5 s while both pipes are still open -> failed, held: None
+  reference (must succeed): ps shows every helper running before the close -> succeeded, held: [Running { uid: "501", stat: "S<" }, Running { uid: "501", stat: "S<" }, Running { uid: "501", stat: "S<" }]
+  control (must fail): the same reading calls a child that was killed and reaped running -> failed, held: NoSuchProcess
+RESULT exit-on-pipe-close: yes
+
+== start-time-and-uid
+  evidence: pid 1503: read pid=1503 ppid=1501 uid=501 ruid=501 start=1798598027.781340; we are pid 1501 uid 501; spawned between 1798598027.781248 and 1798598027.781586
+  evidence: pid: matches
+  evidence: parent: matches
+  evidence: uid: matches
+  evidence: start time inside the spawn window: matches
+  evidence: same on a second read: matches
+  evidence: ps says: exit 0: 1503   501 Wed Dec 30 02:33:47 2026
+  evidence: another user's process (pid 1) is not readable: proc_pidinfo(1) returned 0 of 136: Operation not permitted (os error 1)
+  reference (must succeed): proc_pidinfo reads this process itself -> succeeded, held: Ok((1501, 501, 1798598027))
+  control (must fail): proc_pidinfo for a pid that does not exist -> failed, held: proc_pidinfo(999999) returned 0 of 136: No such process (os error 3)
+RESULT start-time-and-uid: yes
+
+== exe-path
+  evidence: read <temp>/probe; expected <temp>/probe
+  reference (must succeed): proc_pidpath reads this process itself -> succeeded, held: Ok("<temp>/probe")
+  control (must fail): proc_pidpath for a pid that does not exist -> failed, held: Err("proc_pidpath(999999) returned 0: No such process (os error 3)")
+RESULT exe-path: yes
+
+== command-line
+  evidence: read ["<temp>/probe", "--hold", "--user-data-dir=/tmp/a b=c", "", "marker-7f3a"]; spawned ["<temp>/probe", "--hold", "--user-data-dir=/tmp/a b=c", "", "marker-7f3a"]
+  evidence: another user's command line (pid 1) is not readable: sysctl KERN_PROCARGS2(1): Invalid argument (os error 22)
+  reference (must succeed): KERN_PROCARGS2 reads this process itself -> succeeded, held: Ok(3)
+  control (must fail): KERN_PROCARGS2 for a pid that does not exist -> failed, held: Err("sysctl KERN_PROCARGS2(999999): Invalid argument (os error 22)")
+RESULT command-line: yes
+
+== reused-pid
+  evidence: pid 1561 came back after 98712 forks: start was 1798598030.084317, is 1798598088.272071
+  control (must fail): the same live process read twice looks like a reuse -> failed, held: 1798598030.084317 twice
+RESULT reused-pid: yes
+
+== safe-signal
+  evidence: what an audit token is good for: signalling exactly the one process image it was read from
+  evidence: what it is not: ESRCH (3) from this call means gone OR exec'd since (see exec-makes-token-stale), never gone by itself; decide gone from the start time
+  evidence: from the shape of the calls, not measured here: it signals one process, never a process group, and it cannot be waited on or polled for exit
+  evidence: a zombie has no token (see gone-vs-refused:task_name_for_pid); read the token first and the start time after it, or the token may be a stranger's
+  evidence: audit token of our child 1505: [501, 501, 20, 501, 20, 1505, 100003, 3225]; names its pid and our uid: true
+  evidence: the true token: Ok("proc_signal_with_audittoken(pid 1505, pidversion 3225, signal 9) returned 0"), child exit: Some(ExitStatus(unix_wait_status(9)))
+  evidence: the dead process's token against the new holder of pid 1561: Err("proc_signal_with_audittoken(pid 1561, pidversion 3337, signal 9) returned 3 (last error: No such process (os error 3))"), waitpid: 0
+  reference (must succeed): an audit token is had for this process itself -> succeeded, held: Ok(AuditToken { val: [501, 501, 20, 501, 20, 1501, 100003, 3218] })
+  control (must fail): signalling with the pid version changed by one reaches the process -> failed, held: Err("proc_signal_with_audittoken(pid 1505, pidversion 3226, signal 9) returned 3 (last error: No such process (os error 3))"), child exit: None
+RESULT safe-signal: yes
+
+== exec-makes-token-stale
+  evidence: pid 1562: start 1798598088.848506 before, 1798598088.848506 after; pid version 103805 before, 103806 after
+  evidence: the token from before the exec, against the live process: Err("proc_signal_with_audittoken(pid 1562, pidversion 103805, signal 9) returned 3 (last error: No such process (os error 3))"), exit: None
+  evidence: so a refusal from a token is not proof the process is gone: the start time survived the exec and the token did not
+  control (must fail): the pid version of a process that has not exec'd changes between two reads -> failed, held: 103805 then 103805
+  reference (must succeed): the process runs the new program -> succeeded, held: Ok("/bin/sleep")
+  reference (must succeed): a token read after the exec reaches it -> succeeded, held: Ok("proc_signal_with_audittoken(pid 1562, pidversion 103806, signal 9) returned 0"), exit: Some(ExitStatus(unix_wait_status(9)))
+RESULT exec-makes-token-stale: yes
+
+== exe-path-after-delete
+  evidence: deleted, process still alive: returned 0 errno 2 (No such file or directory (os error 2)), no answer
+  evidence: replaced, process still alive: returned 84 errno 0, answered: /private/var/folders/q5/xlpmsm3s0x30clpb_kxky0lr0000gn/T/mac-probe-1501/exe-replaced
+  evidence: renamed, process still alive: returned 86 errno 0, answered: /private/var/folders/q5/xlpmsm3s0x30clpb_kxky0lr0000gn/T/mac-probe-1501/exe-moved-away
+  evidence: yes means it answered in all three cases; a force-ejected volume was not tried
+  control (must fail): proc_pidpath answers for a pid that never existed -> failed, held: returned 0 errno 3 (No such process (os error 3)), no answer
+  reference (must succeed): deleted: it answers while the file is as it was -> succeeded, held: returned 83 errno 0, answered: /private/var/folders/q5/xlpmsm3s0x30clpb_kxky0lr0000gn/T/mac-probe-1501/exe-deleted
+  reference (must succeed): deleted: the process is still alive (proc_pidinfo) -> succeeded, held: Ok(2)
+  reference (must succeed): replaced: it answers while the file is as it was -> succeeded, held: returned 84 errno 0, answered: /private/var/folders/q5/xlpmsm3s0x30clpb_kxky0lr0000gn/T/mac-probe-1501/exe-replaced
+  reference (must succeed): replaced: the process is still alive (proc_pidinfo) -> succeeded, held: Ok(2)
+  reference (must succeed): renamed: it answers while the file is as it was -> succeeded, held: returned 83 errno 0, answered: /private/var/folders/q5/xlpmsm3s0x30clpb_kxky0lr0000gn/T/mac-probe-1501/exe-renamed
+  reference (must succeed): renamed: the process is still alive (proc_pidinfo) -> succeeded, held: Ok(2)
+RESULT exe-path-after-delete: no
+
+== quarantine-attribute-on-download
+  evidence: every extended attribute in the extracted folder: exit 0: 
+  control (must fail): a file this program just wrote carries the quarantine attribute -> failed, held: false
+  reference (must succeed): the attribute, once set on a copy, is read back -> succeeded, held: Ok(true); set: exit 0: 
+RESULT quarantine-attribute-on-download: no
+
+== code-signature-valid
+  evidence: codesign --verify: exit 0: <temp>/browser/tree/chrome-headless-shell-mac-arm64/chrome-headless-shell: valid on disk | <temp>/browser/tree/chrome-headless-shell-mac-arm64/chrome-headless-shell: satisfies its Designated Requirement
+  evidence: codesign -dvvv: exit 0: Executable=<temp>/browser/tree/chrome-headless-shell-mac-arm64/chrome-headless-shell | Identifier=headless_shell | Format=Mach-O thin (arm64) | CodeDirectory v=20400 size=1266248 flags=0x20002(adhoc,linker-signed) hashes=39567+0 location=embedded | Hash type=sha256 size=32 | CandidateCDHash sha256=caf47ef4a03ba87bd1a8e596fc86ae663ec76b77 | CandidateCDHashFull sha256=caf47ef4a03ba87bd1a8e596fc86ae663ec76b7739e9777c85200c71bc24c1f6 | Hash choices=sha256 | CMSDigest=caf47ef4a03ba87bd1a8e596fc86ae663ec76b7739e9777c85200c71bc24c1f6 | CMSDigestType=2 | CDHash=caf47ef4a03ba87bd1a8e596fc86ae663ec76b77 | Signature=adhoc | Info.plist=not bound | TeamIdentifier=not set | Sealed Resources=none | Internal requirements=none
+  control (must fail): a copy with one byte changed verifies -> failed, held: exit 1: /var/folders/q5/xlpmsm3s0x30clpb_kxky0lr0000gn/T/mac-probe-1501/flipped/chrome-headless-shell: invalid signature (code or signature have been modified) | In architecture: arm64
+  reference (must succeed): /bin/ls verifies -> succeeded, held: exit 0: /bin/ls: valid on disk | /bin/ls: satisfies its Designated Requirement
+RESULT code-signature-valid: yes
+
+== gatekeeper-accepts
+  evidence: spctl --status: exit 0: assessments enabled
+  evidence: as downloaded: exit 3: <temp>/browser/tree/chrome-headless-shell-mac-arm64/chrome-headless-shell: rejected
+  evidence: quarantined copy: exit 3: /var/folders/q5/xlpmsm3s0x30clpb_kxky0lr0000gn/T/mac-probe-1501/quarantined/chrome-headless-shell: rejected
+  evidence: spctl judges applications; a bare tool can be rejected although it runs, so read this beside the two items below
+  reference (must succeed): Gatekeeper assessments are enabled on this machine -> succeeded, held: exit 0: assessments enabled
+  control (must fail): a copy with one byte changed is accepted -> failed, held: exit 1: /var/folders/q5/xlpmsm3s0x30clpb_kxky0lr0000gn/T/mac-probe-1501/flipped/chrome-headless-shell: invalid signature (code or signature have been modified)
+  reference (must succeed): Calculator.app is accepted -> succeeded, held: exit 0: /System/Applications/Calculator.app: accepted | source=Apple System | origin=Software Signing
+RESULT gatekeeper-accepts: no
+
+== runs-as-downloaded
+  evidence: --version: exit 0: Google Chrome for Testing 151.0.7922.34
+  control (must fail): a copy cut to 4096 bytes runs -> failed, held: could not start /var/folders/q5/xlpmsm3s0x30clpb_kxky0lr0000gn/T/mac-probe-1501/truncated/chrome-headless-shell: Malformed Mach-o file (os error 88)
+RESULT runs-as-downloaded: yes
+
+== quarantined-copy-observation
+  evidence: does NOT cover: launch by a GUI app or by Terminal, a machine with a person logged in, a managed Mac, another macOS version, or a full page load (about:blank and one script only)
+  evidence: csrutil status: exit 0: System Integrity Protection status: disabled.
+  evidence: an unnotarized program marked the same way (attribute Ok(true)) ran: true: exit 0: 
+  evidence: from the quarantined copy, a page ran a script over the pipe: {"id":4,"result":{"result":{"type":"number","value":42,"description":"42"}},"sessionId":"86580F8B41C977BC45D22B8469CF4BFA"}
+  evidence: --version from this CI job ran: true: exit 0: Google Chrome for Testing 151.0.7922.34
+  reference (must succeed): the executable that is run carries the quarantine attribute -> succeeded, held: Ok(true)
+RESULT quarantined-copy-observation: observed
+
+== sandbox-on
+  evidence: counted: every renderer and the GPU process. Reported and NOT counted: the browser process, utility services, the zygote
+  evidence: unsandboxed: a page evaluated 6*7: {"id":4,"result":{"result":{"type":"number","value":42,"description":"42"}},"sessionId":"7F25FF328AE841E0A0508F88CB00EF83"}
+  evidence: unsandboxed: browser process 2364 sandbox_check=0
+  evidence: unsandboxed: child 2365 --type=gpu-process --utility-sub-type=- --service-sandbox-type=- sandbox_check=0 --no-sandbox-on-its-line=true
+  evidence: unsandboxed: child 2366 --type=utility --utility-sub-type=network.mojom.NetworkService --service-sandbox-type=none sandbox_check=0 --no-sandbox-on-its-line=true
+  evidence: unsandboxed: child 2367 --type=renderer --utility-sub-type=- --service-sandbox-type=- sandbox_check=0 --no-sandbox-on-its-line=true
+  evidence: unsandboxed: child 2368 --type=renderer --utility-sub-type=- --service-sandbox-type=- sandbox_check=0 --no-sandbox-on-its-line=true
+  evidence: sandboxed: a page evaluated 6*7: {"id":4,"result":{"result":{"type":"number","value":42,"description":"42"}},"sessionId":"B025E1C61E7C123F0CE0B225D09151DF"}
+  evidence: sandboxed: browser process 2370 sandbox_check=0
+  evidence: sandboxed: child 2371 --type=gpu-process --utility-sub-type=- --service-sandbox-type=- sandbox_check=1 --no-sandbox-on-its-line=false
+  evidence: sandboxed: child 2372 --type=utility --utility-sub-type=network.mojom.NetworkService --service-sandbox-type=none sandbox_check=0 --no-sandbox-on-its-line=false
+  evidence: sandboxed: child 2374 --type=renderer --utility-sub-type=- --service-sandbox-type=- sandbox_check=1 --no-sandbox-on-its-line=false
+  evidence: sandboxed: child 2375 --type=renderer --utility-sub-type=- --service-sandbox-type=- sandbox_check=1 --no-sandbox-on-its-line=false
+  reference (must succeed): sandbox_check says 1 for a process started under sandbox-exec -> succeeded, held: returned 1
+  control (must fail): sandbox_check says sandboxed for a plain child of this program -> failed, held: returned 0
+  control (must fail): a renderer or the GPU process of Chrome started with --no-sandbox is reported sandboxed -> failed, held: [("gpu-process", 0), ("utility", 0), ("renderer", 0), ("renderer", 0)]
+RESULT sandbox-on: yes
+
+== gone-vs-refused:proc_pidinfo
+  evidence: live, ours (pid 1571): returned 136 errno 0, answered: uid 501 start 1798598091.086814 status 2
+  evidence: never existed (pid 999999): returned 0 errno 3 (No such process (os error 3)), no answer
+  evidence: exited and reaped (pid 1573): returned 0 errno 3 (No such process (os error 3)), no answer
+  evidence: zombie (pid 1572): returned 0 errno 3 (No such process (os error 3)), no answer
+  evidence: launchd (root) (pid 1): returned 0 errno 1 (Operation not permitted (os error 1)), no answer
+  evidence: root sleep we started (pid 1698): returned 0 errno 1 (Operation not permitted (os error 1)), no answer
+  evidence: tells refused from gone by the return value and errno
+  evidence: a zombie reads exactly like a process that is not there
+  control (must fail): it answers for a pid that never existed -> failed, held: returned 0 errno 3 (No such process (os error 3)), no answer
+  control (must fail): it answers for a child that exited and was reaped -> failed, held: returned 0 errno 3 (No such process (os error 3)), no answer
+  reference (must succeed): it answers for our own live process -> succeeded, held: returned 136 errno 0, answered: uid 501 start 1798598091.086814 status 2
+  reference (must succeed): the zombie subject is a zombie -> succeeded, held: ps: Zombie
+  reference (must succeed): the root sleeper subject is alive and root-owned -> succeeded, held: ps: Running { uid: "0", stat: "S<" }
+RESULT gone-vs-refused:proc_pidinfo: yes
+
+== gone-vs-refused:proc_pidinfo-arg-1
+  evidence: live, ours (pid 1571): returned 136 errno 0, answered: uid 501 start 1798598091.086814 status 2
+  evidence: never existed (pid 999999): returned 0 errno 3 (No such process (os error 3)), no answer
+  evidence: exited and reaped (pid 1573): returned 0 errno 3 (No such process (os error 3)), no answer
+  evidence: zombie (pid 1572): returned 136 errno 0, answered: uid 501 start 1798598091.087054 status 5
+  evidence: launchd (root) (pid 1): returned 0 errno 1 (Operation not permitted (os error 1)), no answer
+  evidence: root sleep we started (pid 1698): returned 0 errno 1 (Operation not permitted (os error 1)), no answer
+  evidence: tells refused from gone by the return value and errno
+  evidence: a zombie still answers here
+  control (must fail): it answers for a pid that never existed -> failed, held: returned 0 errno 3 (No such process (os error 3)), no answer
+  control (must fail): it answers for a child that exited and was reaped -> failed, held: returned 0 errno 3 (No such process (os error 3)), no answer
+  reference (must succeed): it answers for our own live process -> succeeded, held: returned 136 errno 0, answered: uid 501 start 1798598091.086814 status 2
+  reference (must succeed): the zombie subject is a zombie -> succeeded, held: ps: Zombie
+  reference (must succeed): the root sleeper subject is alive and root-owned -> succeeded, held: ps: Running { uid: "0", stat: "S<" }
+RESULT gone-vs-refused:proc_pidinfo-arg-1: yes
+
+== gone-vs-refused:sysctl-kern-proc-pid
+  evidence: live, ours (pid 1571): returned 0 errno 0, answered: 648 bytes, pid 1571 uid 501 ruid 501 stat 2 start 1798598091.086814
+  evidence: never existed (pid 999999): returned 0 errno 0, no answer: 0 bytes
+  evidence: exited and reaped (pid 1573): returned 0 errno 0, no answer: 0 bytes
+  evidence: zombie (pid 1572): returned 0 errno 0, answered: 648 bytes, pid 1572 uid 501 ruid 501 stat 5 start 1798598091.087054
+  evidence: launchd (root) (pid 1): returned 0 errno 0, answered: 648 bytes, pid 1 uid 0 ruid 0 stat 2 start 1798597928.084820
+  evidence: root sleep we started (pid 1698): returned 0 errno 0, answered: 648 bytes, pid 1698 uid 0 ruid 0 stat 2 start 1798598092.184328
+  evidence: never refused here: it answers for another user's process, so gone is a different reading
+  evidence: a zombie still answers here
+  evidence: gone here is return 0, errno 0 and zero bytes: a caller that tests only the return value reads gone as present
+  control (must fail): it answers for a pid that never existed -> failed, held: returned 0 errno 0, no answer: 0 bytes
+  control (must fail): it answers for a child that exited and was reaped -> failed, held: returned 0 errno 0, no answer: 0 bytes
+  reference (must succeed): it answers for our own live process -> succeeded, held: returned 0 errno 0, answered: 648 bytes, pid 1571 uid 501 ruid 501 stat 2 start 1798598091.086814
+  reference (must succeed): the zombie subject is a zombie -> succeeded, held: ps: Zombie
+  reference (must succeed): the root sleeper subject is alive and root-owned -> succeeded, held: ps: Running { uid: "0", stat: "S<" }
+  reference (must succeed): the struct offsets agree with proc_pidinfo on our own process -> succeeded, held: kinfo pid 1571 uid 501 ruid 501 start 1798598091.086814; proc_pidinfo start 1798598091.086814
+RESULT gone-vs-refused:sysctl-kern-proc-pid: yes
+
+== gone-vs-refused:sysctl-procargs2
+  evidence: live, ours (pid 1571): returned 0 errno 0, answered: 5940 bytes, Some(3) arguments
+  evidence: never existed (pid 999999): returned -1 errno 22 (Invalid argument (os error 22)), no answer
+  evidence: exited and reaped (pid 1573): returned -1 errno 22 (Invalid argument (os error 22)), no answer
+  evidence: zombie (pid 1572): returned -1 errno 22 (Invalid argument (os error 22)), no answer
+  evidence: launchd (root) (pid 1): returned -1 errno 22 (Invalid argument (os error 22)), no answer
+  evidence: root sleep we started (pid 1698): returned -1 errno 22 (Invalid argument (os error 22)), no answer
+  evidence: CANNOT tell refused from gone: another user's process reads exactly like one that is not there
+  evidence: a zombie reads exactly like a process that is not there
+  control (must fail): it answers for a pid that never existed -> failed, held: returned -1 errno 22 (Invalid argument (os error 22)), no answer
+  control (must fail): it answers for a child that exited and was reaped -> failed, held: returned -1 errno 22 (Invalid argument (os error 22)), no answer
+  reference (must succeed): it answers for our own live process -> succeeded, held: returned 0 errno 0, answered: 5940 bytes, Some(3) arguments
+  reference (must succeed): the zombie subject is a zombie -> succeeded, held: ps: Zombie
+  reference (must succeed): the root sleeper subject is alive and root-owned -> succeeded, held: ps: Running { uid: "0", stat: "S<" }
+RESULT gone-vs-refused:sysctl-procargs2: no
+
+== gone-vs-refused:proc_pidpath
+  evidence: live, ours (pid 1571): returned 30 errno 0, answered: <temp>/probe
+  evidence: never existed (pid 999999): returned 0 errno 3 (No such process (os error 3)), no answer
+  evidence: exited and reaped (pid 1573): returned 0 errno 3 (No such process (os error 3)), no answer
+  evidence: zombie (pid 1572): returned 0 errno 3 (No such process (os error 3)), no answer
+  evidence: launchd (root) (pid 1): returned 13 errno 0, answered: /sbin/launchd
+  evidence: root sleep we started (pid 1698): returned 10 errno 0, answered: /bin/sleep
+  evidence: never refused here: it answers for another user's process, so gone is a different reading
+  evidence: a zombie reads exactly like a process that is not there
+  control (must fail): it answers for a pid that never existed -> failed, held: returned 0 errno 3 (No such process (os error 3)), no answer
+  control (must fail): it answers for a child that exited and was reaped -> failed, held: returned 0 errno 3 (No such process (os error 3)), no answer
+  reference (must succeed): it answers for our own live process -> succeeded, held: returned 30 errno 0, answered: <temp>/probe
+  reference (must succeed): the zombie subject is a zombie -> succeeded, held: ps: Zombie
+  reference (must succeed): the root sleeper subject is alive and root-owned -> succeeded, held: ps: Running { uid: "0", stat: "S<" }
+RESULT gone-vs-refused:proc_pidpath: yes
+
+== gone-vs-refused:kill-0
+  evidence: live, ours (pid 1571): returned 0 errno 0, answered
+  evidence: never existed (pid 999999): returned -1 errno 3 (No such process (os error 3)), no answer
+  evidence: exited and reaped (pid 1573): returned -1 errno 3 (No such process (os error 3)), no answer
+  evidence: zombie (pid 1572): returned 0 errno 0, answered
+  evidence: launchd (root) (pid 1): returned -1 errno 1 (Operation not permitted (os error 1)), no answer
+  evidence: root sleep we started (pid 1698): returned -1 errno 1 (Operation not permitted (os error 1)), no answer
+  evidence: tells refused from gone by the return value and errno
+  evidence: a zombie still answers here
+  control (must fail): it answers for a pid that never existed -> failed, held: returned -1 errno 3 (No such process (os error 3)), no answer
+  control (must fail): it answers for a child that exited and was reaped -> failed, held: returned -1 errno 3 (No such process (os error 3)), no answer
+  reference (must succeed): it answers for our own live process -> succeeded, held: returned 0 errno 0, answered
+  reference (must succeed): the zombie subject is a zombie -> succeeded, held: ps: Zombie
+  reference (must succeed): the root sleeper subject is alive and root-owned -> succeeded, held: ps: Running { uid: "0", stat: "S<" }
+RESULT gone-vs-refused:kill-0: yes
+
+== gone-vs-refused:task_name_for_pid
+  evidence: live, ours (pid 1571): returned 0 errno 0, answered (a kern_return; errno held 0, which this call does not define)
+  evidence: never existed (pid 999999): returned 5 errno 0, no answer (a kern_return; errno held 0, which this call does not define)
+  evidence: exited and reaped (pid 1573): returned 5 errno 0, no answer (a kern_return; errno held 0, which this call does not define)
+  evidence: zombie (pid 1572): returned 5 errno 0, no answer (a kern_return; errno held 0, which this call does not define)
+  evidence: launchd (root) (pid 1): returned 5 errno 0, no answer (a kern_return; errno held 0, which this call does not define)
+  evidence: root sleep we started (pid 1698): returned 5 errno 0, no answer (a kern_return; errno held 0, which this call does not define)
+  evidence: CANNOT tell refused from gone: another user's process reads exactly like one that is not there
+  evidence: a zombie reads exactly like a process that is not there
+  control (must fail): it answers for a pid that never existed -> failed, held: returned 5 errno 0, no answer (a kern_return; errno held 0, which this call does not define)
+  control (must fail): it answers for a child that exited and was reaped -> failed, held: returned 5 errno 0, no answer (a kern_return; errno held 0, which this call does not define)
+  reference (must succeed): it answers for our own live process -> succeeded, held: returned 0 errno 0, answered (a kern_return; errno held 0, which this call does not define)
+  reference (must succeed): the zombie subject is a zombie -> succeeded, held: ps: Zombie
+  reference (must succeed): the root sleeper subject is alive and root-owned -> succeeded, held: ps: Running { uid: "0", stat: "S<" }
+RESULT gone-vs-refused:task_name_for_pid: no
+
+== summary
+pipe-roundtrip: yes
+exit-on-pipe-close: yes
+start-time-and-uid: yes
+exe-path: yes
+command-line: yes
+reused-pid: yes
+safe-signal: yes
+exec-makes-token-stale: yes
+exe-path-after-delete: no
+quarantine-attribute-on-download: no
+code-signature-valid: yes
+gatekeeper-accepts: no
+runs-as-downloaded: yes
+quarantined-copy-observation: observed
+sandbox-on: yes
+gone-vs-refused:proc_pidinfo: yes
+gone-vs-refused:proc_pidinfo-arg-1: yes
+gone-vs-refused:sysctl-kern-proc-pid: yes
+gone-vs-refused:sysctl-procargs2: no
+gone-vs-refused:proc_pidpath: yes
+gone-vs-refused:kill-0: yes
+gone-vs-refused:task_name_for_pid: no
+PROBE COMPLETE: every item was answered
+cargo check: exit 101, 1 compiler errors
+iris_os: crates/iris-os/src/lib.rs:36: iris-os has no implementation for this platform: Linux is the only one
+iris targets that checked: iris_verdict 
+a lower bound: a crate that depends on a failed one was never checked

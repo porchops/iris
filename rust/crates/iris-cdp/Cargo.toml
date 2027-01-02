@@ -1,0 +1,30 @@
+[package]
+name = "iris-cdp"
+description = "A small Chrome DevTools Protocol client for Linux that talks to Chrome over a pipe instead of a debugging port, with a deadline on every call."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# NO crates.io dependency of its own (P8-19), so nothing new reaches Cargo.lock and `cargo deny` has nothing new to judge.
+#   * `iris-os`: the two pipe ends and their bounded, non-blocking reads and writes (`pipe`), which `std` does not give.
+#   * `iris-proc`: the dedicated spawn thread (C-24) and the supervised child guard the browser runs under, with `Spec::keeping(&[3, 4])`.
+#   * `iris-state` and `iris-verdict`: the JSON reader and `Value` every other crate of the port speaks (one parser for the
+#     registries and for CDP), and the one escape for page-derived text.
+# A JSON crate was weighed (`serde_json`, with `serde` and four more crates and a build script) and not taken: CDP messages are
+# plain JSON, the reader exists and has differentials, and serde's derive would add a proc macro to a crate whose types are
+# generated anyway.
+# `conformance-seam`: the Rust side of a `cdp-rename` seam case for the commands this crate sends (`seam.rs`); a conformance build only.
+[features]
+conformance-seam = []
+
+[dependencies]
+iris-os = { path = "../iris-os" }
+iris-proc = { path = "../iris-proc" }
+iris-session = { path = "../iris-session" }
+iris-state = { path = "../iris-state" }
+iris-verdict = { path = "../iris-verdict" }
+
+[dev-dependencies]
+iris-cdp-gen = { path = "../iris-cdp-gen" }

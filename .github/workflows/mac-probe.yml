@@ -1,0 +1,89 @@
+# Measures on a real Mac what a macOS port of iris would rest on (probes/macos/main.rs). Not a test suite and not the merge
+# gate. Red means an item could not be measured (or the download did not check out); an answer of "no" is green.
+name: mac probe
+
+on:
+  push:
+    branches: ['mac-*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    # an arm64 image; the first step refuses anything else
+    runs-on: macos-15
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: The machine
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          {
+            echo "commit $GITHUB_SHA"
+            sw_vers
+            uname -a
+            id
+            test "$(uname -m)" = arm64 && echo "arm64"
+          } 2>&1 | tee -a "$RUNNER_TEMP/out/transcript.txt"
+
+      - name: Toolchain
+        run: |
+          channel=$(sed -n 's/^channel = "\(.*\)"/\1/p' rust/rust-toolchain.toml)
+          rustup toolchain install "$channel" --profile minimal
+          echo "RUSTUP_TOOLCHAIN=$channel" >> "$GITHUB_ENV"
+
+      - name: Test the probe's verdict rules
+        run: |
+          rustc --edition 2024 --test -o "$RUNNER_TEMP/verdict-tests" probes/macos/verdict.rs
+          "$RUNNER_TEMP/verdict-tests" 2>&1 | tee -a "$RUNNER_TEMP/out/transcript.txt"
+
+      - name: Build the probe
+        run: |
+          rustc --version | tee -a "$RUNNER_TEMP/out/transcript.txt"
+          rustc --edition 2024 -o "$RUNNER_TEMP/probe" probes/macos/main.rs 2>&1 | tee -a "$RUNNER_TEMP/out/transcript.txt"
+
+      - name: Download the pinned browser
+        run: |
+          probes/macos/fetch.sh rust/crates/iris-browser/PIN.json mac-arm64 "$RUNNER_TEMP/browser" 2>&1 \
+            | tee -a "$RUNNER_TEMP/out/transcript.txt"
+
+      # runs even when the download failed: the browser items then report could-not-run
+      - name: Probe
+        if: ${{ !cancelled() }}
+        run: |
+          version=$(jq -er .version rust/crates/iris-browser/PIN.json)
+          binary=$(cat "$RUNNER_TEMP/browser/binary" 2>/dev/null || echo "$RUNNER_TEMP/browser/missing")
+          "$RUNNER_TEMP/probe" "$binary" "$version" 2>&1 | tee -a "$RUNNER_TEMP/out/transcript.txt"
+
+      - name: cargo check of the workspace
+        if: ${{ !cancelled() }}
+        run: |
+          probes/macos/cargo-check.sh rust "$RUNNER_TEMP/out" 2>&1 | tee -a "$RUNNER_TEMP/out/transcript.txt"
+
+      # the transcript is meant to be committed, so the machine's own folders are taken out of it
+      - name: Tidy the transcript
+        if: ${{ !cancelled() }}
+        run: |
+          cd "$RUNNER_TEMP/out"
+          for f in transcript.txt cargo-errors.txt; do
+            [ -f "$f" ] || continue
+            sed -e "s|$GITHUB_WORKSPACE|<workspace>|g" -e "s|$RUNNER_TEMP|<temp>|g" -e "s|$HOME|<home>|g" "$f" > "$f.tidy"
+            mv "$f.tidy" "$f"
+          done
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: mac-probe
+          path: |
+            ${{ runner.temp }}/out/transcript.txt
+            ${{ runner.temp }}/out/cargo-errors.txt
+          if-no-files-found: error

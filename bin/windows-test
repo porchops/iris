@@ -1,0 +1,126 @@
+#!/bin/sh
+# Cross-build one crate's test programs for Windows in WSL and run them on the Windows host.
+#
+#   bin/windows-test CRATE [FILTER]
+#
+# The programs are copied to a fresh directory under the Windows %TEMP%, run from there unelevated, and the directory is removed.
+# Each runs under bin/windows-test-launch.rs, which sees its whole exit code and ends whatever it leaves running.
+# Exit 0 only when every program passed and at least one test ran. 1: a failure, no test ran, or the directory could not be
+# removed. 2: it could not get as far as running. Doc tests are not run. Only the test programs are copied, so a test that reads a
+# file of the repository by its build-time path (env!("CARGO_MANIFEST_DIR")), or runs the crate's binary, fails here.
+#
+# Nothing is installed on Windows and no toolchain on this box is changed. It uses a private Linux-hosted toolchain with the
+# Windows gnu target in ${IRIS_WIN_TOOLCHAIN:-$HOME/.cache/iris/win-toolchain}. To rebuild it (V is the channel in
+# rust/rust-toolchain.toml):
+#
+#   D=$HOME/.cache/iris/win-toolchain
+#   RUSTUP_HOME=$D CARGO_HOME=$D/cargo rustup toolchain install "$V" --profile minimal --component llvm-tools --target x86_64-pc-windows-gnu --no-self-update
+#   ln -s llvm-ar "$D/toolchains/$V-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/llvm-dlltool"
+#
+# (windows-sys links by raw-dylib, for which rustc wants a dlltool on the gnu target; llvm-ar is one under that name.)
+#
+# That target ships no import libraries for a Linux host. Take them from the official rust-mingw archive: its xz_url and xz_hash are
+# under [pkg.rust-mingw.target.x86_64-pc-windows-gnu] in https://static.rust-lang.org/dist/channel-rust-$V.toml. Download it into
+# a new empty directory, check the hash with sha256sum, unpack it there, and copy the files of its
+# rust-mingw/lib/rustlib/x86_64-pc-windows-gnu/lib/self-contained/ into
+# $D/toolchains/$V-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-pc-windows-gnu/lib/self-contained/
+set -u
+
+die() { echo "windows-test: $*" >&2; exit 2; }
+
+[ $# -ge 1 ] && [ $# -le 2 ] || die "usage: bin/windows-test CRATE [FILTER]"
+crate=$1
+filter=${2-}
+
+root=$(cd "$(dirname "$0")/.." && pwd) || die "cannot find the repository"
+channel=$(sed -n 's/^channel = "\(.*\)"$/\1/p' "$root/rust/rust-toolchain.toml")
+[ -n "$channel" ] || die "no channel in rust/rust-toolchain.toml"
+toolchain=${IRIS_WIN_TOOLCHAIN:-$HOME/.cache/iris/win-toolchain}/toolchains/$channel-x86_64-unknown-linux-gnu
+linker=$toolchain/lib/rustlib/x86_64-unknown-linux-gnu/bin/rust-lld
+dlltool=$toolchain/lib/rustlib/x86_64-unknown-linux-gnu/bin/llvm-dlltool
+[ -x "$toolchain/bin/cargo" ] && [ -x "$linker" ] && [ -x "$dlltool" ] && [ -f "$toolchain/lib/rustlib/x86_64-pc-windows-gnu/lib/self-contained/libkernel32.a" ] \
+    || die "no Windows toolchain at $toolchain (how to build it is at the top of $0)"
+cmd=/mnt/c/Windows/System32/cmd.exe
+[ -x "$cmd" ] || die "no $cmd: this runs from WSL with Windows interop"
+
+work=$(mktemp -d) || die "mktemp failed"
+log=$work/build.json
+dir=
+cleanup() {
+    rm -rf "$work"
+    [ -n "$dir" ] || return 0
+    cd /mnt/c || return 0
+    # Windows holds a program's file for a moment after it exits
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+        rm -rf "$dir" 2>/dev/null
+        [ -e "$dir" ] || return 0
+        sleep 1
+    done
+    echo "windows-test: could not remove $dir (is a test process still running?)" >&2
+    return 1
+}
+trap 'status=$?; cleanup || status=1; exit $status' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+# one argument per unit separator, so a path with a space stays one, and no RUSTFLAGS of the caller's gets in
+flags=$(printf -- '-C\037linker-flavor=ld.lld\037-C\037link-self-contained=yes\037-C\037dlltool=%s' "$dlltool")
+(
+    cd "$root/rust" || exit 1
+    RUSTC="$toolchain/bin/rustc" RUSTDOC="$toolchain/bin/rustdoc" CARGO_ENCODED_RUSTFLAGS="$flags" \
+        CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER="$linker" \
+        "$toolchain/bin/cargo" test --no-run --locked --target x86_64-pc-windows-gnu -p "$crate" \
+        --message-format=json-render-diagnostics
+) >"$log" || die "the cross-build of $crate failed"
+
+# A test program is an artifact with an executable whose PROFILE says test. The target of an ordinary binary says "test":true too,
+# and that binary is the product, not something to run here.
+programs=$(grep '"reason":"compiler-artifact"' "$log" | grep '"profile":{[^}]*"test":true' | sed -n 's/.*"executable":"\([^"]*\)".*/\1/p')
+[ -n "$programs" ] || die "the build of $crate produced no test program"
+
+"$toolchain/bin/rustc" --edition 2024 -O --target x86_64-pc-windows-gnu -C linker="$linker" -C linker-flavor=ld.lld \
+    -C link-self-contained=yes -o "$work/windows-test-launch.exe" "$root/bin/windows-test-launch.rs" || die "the launcher did not build"
+
+wintemp=$(cd /mnt/c && "$cmd" /d /c 'echo %TEMP%' 2>/dev/null | tr -d '\r')
+[ -n "$wintemp" ] && [ "$wintemp" != '%TEMP%' ] || die "cannot read the Windows %TEMP%"
+wintemp=$(wslpath -u "$wintemp") || die "cannot map the Windows %TEMP%"
+dir=$(mktemp -d "$wintemp/iris-wtest.XXXXXXXX") || die "cannot make a directory under the Windows %TEMP%"
+cp "$work/windows-test-launch.exe" "$dir/" || die "cannot copy the launcher"
+
+ran=0
+failed=0
+while IFS= read -r program; do
+    name=${program##*/}
+    cp "$program" "$dir/$name" || die "cannot copy $name"
+    echo "== $name"
+    tries=0
+    while :; do
+        (cd "$dir" && timeout 300 ./windows-test-launch.exe "$name" ${filter:+"$filter"}) </dev/null >"$work/out" 2>&1
+        code=$?
+        # What WSL says, with exit 1, when the launcher is still held open for writing. Only when that is ALL it said, so that
+        # nothing can have run: a program that started is never run twice.
+        [ "$code" -eq 1 ] && [ "$(tr -d '\r' <"$work/out")" = "./windows-test-launch.exe: Invalid argument" ] && [ "$tries" -lt 5 ] || break
+        tries=$((tries + 1))
+        echo "windows-test: the launcher is held by another process and did not start, retry $tries of 5"
+        sleep 1
+    done
+    tr -d '\r' <"$work/out"
+    counts=$(tr -d '\r' <"$work/out" | sed -n 's/^test result: [a-zA-Z]*\. \([0-9]*\) passed; \([0-9]*\) failed;.*/\1 \2/p' | tail -1)
+    if [ -z "$counts" ]; then
+        echo "windows-test: $name printed no result (exit $code)" >&2
+        failed=1
+    else
+        ran=$((ran + ${counts% *} + ${counts#* }))
+        [ "$code" -eq 0 ] || { echo "windows-test: $name exited $code" >&2; failed=1; }
+    fi
+done <<EOF
+$programs
+EOF
+
+echo "windows-test: $crate ran $ran test(s) on Windows"
+[ "$ran" -gt 0 ] || { echo "windows-test: no test ran" >&2; exit 1; }
+[ "$failed" -eq 0 ] || exit 1
+# "passed" is the last line or it is not printed: a directory that cannot be removed fails the run
+cleanup || exit 1
+dir=
+echo "windows-test: passed"
